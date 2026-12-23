@@ -7,6 +7,7 @@
 #include "irq/irq.h"
 #include "common/logging.h"
 #include "common/string.h"
+#include "clock/clock.h"
 #include "sched/sched.h"
 #include "dynpriv/dynpriv.h"
 
@@ -894,9 +895,12 @@ void bcm_genet_driver::run() {
     uint32_t link_poll_counter = 0;
     constexpr uint32_t LINK_POLL_INTERVAL = 100;
 
+    // Bounded, so that the link is polled without traffic too
+    constexpr uint64_t MAX_EVENT_WAIT_NS = 10 * 1000 * 1000;
+
     while (true) {
         if (m_has_irq)
-            RUN_ELEVATED(sched::sleep_ms(10));
+            wait_for_event_until(clock::deadline_after_ns(MAX_EVENT_WAIT_NS));
         else
             RUN_ELEVATED(sched::sleep_ms(1));
 
