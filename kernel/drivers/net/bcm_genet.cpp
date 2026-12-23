@@ -3,7 +3,7 @@
 #include "mm/vmm.h"
 #include "mm/heap.h"
 #include "hw/mmio.h"
-#include "hw/cpu.h"
+#include "hw/delay.h"
 #include "irq/irq.h"
 #include "common/logging.h"
 #include "common/string.h"
@@ -63,15 +63,6 @@ void bcm_genet_driver::reg_write(uint32_t offset, uint32_t value) {
 
 // MDIO bus
 
-// Approximate microsecond-level busy-wait delay.
-static void delay_us(uint32_t us) {
-    for (uint32_t i = 0; i < us; i++) {
-        for (uint32_t j = 0; j < 100; j++) {
-            cpu::relax();
-        }
-    }
-}
-
 int32_t bcm_genet_driver::mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t* out) {
     uint32_t cmd = MDIO_READ | MDIO_START_BUSY |
                    (static_cast<uint32_t>(phy_addr) << MDIO_PMD_SHIFT) |
@@ -88,7 +79,7 @@ int32_t bcm_genet_driver::mdio_read(uint8_t phy_addr, uint8_t reg, uint16_t* out
             return 0;
         }
 
-        delay_us(10);
+        delay::us(10);
     }
 
     log::warn("genet: MDIO read timeout (phy=%u reg=%u)", phy_addr, reg);
@@ -107,7 +98,7 @@ int32_t bcm_genet_driver::mdio_write(uint8_t phy_addr, uint8_t reg, uint16_t dat
         if ((val & MDIO_START_BUSY) == 0)
             return 0;
 
-        delay_us(10);
+        delay::us(10);
     }
 
     log::warn("genet: MDIO write timeout (phy=%u reg=%u)", phy_addr, reg);
@@ -150,7 +141,7 @@ int32_t bcm_genet_driver::phy_reset() {
             return phy_reset_post_action();
         }
 
-        delay_us(1000);
+        delay::us(1000);
     }
 
     log::error("genet: PHY reset timeout");
@@ -298,19 +289,19 @@ void bcm_genet_driver::genet_reset() {
     uint32_t val = reg_read(SYS_RBUF_FLUSH_CTRL);
     val |= SYS_RBUF_FLUSH_RESET;
     reg_write(SYS_RBUF_FLUSH_CTRL, val);
-    delay_us(10);
+    delay::us(10);
 
     val &= ~SYS_RBUF_FLUSH_RESET;
     reg_write(SYS_RBUF_FLUSH_CTRL, val);
-    delay_us(10);
+    delay::us(10);
 
     reg_write(SYS_RBUF_FLUSH_CTRL, 0);
-    delay_us(10);
+    delay::us(10);
 
     // UMAC software reset
     reg_write(UMAC_CMD, 0);
     reg_write(UMAC_CMD, UMAC_CMD_LCL_LOOP_EN | UMAC_CMD_SW_RESET);
-    delay_us(10);
+    delay::us(10);
     reg_write(UMAC_CMD, 0);
 
     // Clear MIB counters
@@ -493,7 +484,7 @@ void bcm_genet_driver::dma_disable_tx_rx() {
     reg_write(TX_DMA_CTRL, val);
 
     reg_write(UMAC_TX_FLUSH, 1);
-    delay_us(10);
+    delay::us(10);
     reg_write(UMAC_TX_FLUSH, 0);
 
     val = reg_read(UMAC_CMD);
