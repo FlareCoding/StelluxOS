@@ -16,7 +16,7 @@ inline void ns(uint64_t n) {
 
     uint64_t start = clock::now_ns();
     while (clock::now_ns() - start < n) {
-        cpu::relax();
+        cpu::pause();
     }
 }
 
